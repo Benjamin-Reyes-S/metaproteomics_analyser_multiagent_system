@@ -1,0 +1,5 @@
+      1 ERROR: Column 'comment[instrument]' contains 'not available' values but requires actual values
+      1 ERROR: Column 'comment[proteomics data acquisition method]' contains 'not available' values but requires actual values
+      1 There were validation errors.
+      1 WARNING: Term: not available in column 'comment[instrument]', is not found in the given ontology list ms;pride
+      1 WARNING: Term: not available in column 'comment[proteomics data acquisition method]', is not found in the given ontology list pride
