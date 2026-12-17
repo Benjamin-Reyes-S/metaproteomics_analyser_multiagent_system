@@ -5,6 +5,10 @@ Backup/
 input/**/*.csv
 info/*.md
 .vscode/
-.claude/
+.claude/*
+!.claude/agents/
+.claude/agents/*
+!.claude/agents/sdrf-evaluator.md
 __pycache__/
 *.pyc
+CLAUDE.md

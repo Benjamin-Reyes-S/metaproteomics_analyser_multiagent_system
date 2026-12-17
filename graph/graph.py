@@ -22,6 +22,7 @@ from graph.save_outputs import (
     make_save_study_plan_node,
     save_code_output,
 )
+from graph.standardization import add_standardization_stage
 from graph.state import MetaproteomicsAnalysisState
 from sandbox.run_code import run_code
 
@@ -106,14 +107,21 @@ def route_after_audit(state: MetaproteomicsAnalysisState) -> str:
 def build_graph(workspace_dir: Path, input_dir: Path, results_dir: Path):
     """Build the full pipeline graph, bound to concrete directories."""
     builder = StateGraph(MetaproteomicsAnalysisState)
+    # Standardization stage: raw input_dir -> workspace/standardized/ (the
+    # contract). Everything after it, including the sandbox's /input, sees only
+    # the contract; input_dir itself is only read.
+    standardized_dir = workspace_dir / "standardized"
+    stage_entry = add_standardization_stage(builder, workspace_dir, input_dir, next_node="inspect_data")
     builder.add_node("inspect_data", inspect_data_node)
-    builder.add_node("save_dataset_summary", make_save_dataset_summary_node(workspace_dir))
-    builder.add_node("study_planer", study_planner_node)
-    builder.add_node("save_study_plan", make_save_study_plan_node(workspace_dir))
-    builder.add_node("statistical_analyser", statistical_analyser_node)
-    builder.add_node("save_analysis_script", make_save_analysis_script_node(workspace_dir))
-    builder.add_node("run_code", make_run_code_node(workspace_dir, input_dir))
-    builder.add_node("save_code_output", save_code_output(workspace_dir / "output"))
+    # TEMP (SDRF standardization test): only the standardization stage and
+    # inspect_data run; the nodes and edges after them are commented out.
+    # builder.add_node("save_dataset_summary", make_save_dataset_summary_node(workspace_dir))
+    # builder.add_node("study_planer", study_planner_node)
+    # builder.add_node("save_study_plan", make_save_study_plan_node(workspace_dir))
+    # builder.add_node("statistical_analyser", statistical_analyser_node)
+    # builder.add_node("save_analysis_script", make_save_analysis_script_node(workspace_dir))
+    # builder.add_node("run_code", make_run_code_node(workspace_dir, standardized_dir))
+    # builder.add_node("save_code_output", save_code_output(workspace_dir / "output"))
     # TEMP (4-agent test run): outcome_auditor is still a deterministic
     # placeholder (see its docstring) and store_results/the retry loop only
     # make sense once it's real, so they stay commented out, not deleted.
@@ -121,14 +129,16 @@ def build_graph(workspace_dir: Path, input_dir: Path, results_dir: Path):
     # builder.add_node("outcome_auditor", outcome_auditor_node)
     # builder.add_node("store_results", make_store_results_node(workspace_dir, results_dir))
 
-    builder.add_edge(START, "inspect_data")
-    builder.add_edge("inspect_data", "save_dataset_summary")
-    builder.add_edge("save_dataset_summary", "study_planer")
-    builder.add_edge("study_planer", "save_study_plan")
-    builder.add_edge("save_study_plan", "statistical_analyser")
-    builder.add_edge("statistical_analyser", "save_analysis_script")
-    builder.add_edge("save_analysis_script", "run_code")
-    builder.add_edge("run_code", "save_code_output")
+    builder.add_edge(START, stage_entry)
+    # TEMP (SDRF standardization test): stop after inspect_data.
+    builder.add_edge("inspect_data", END)
+    # builder.add_edge("inspect_data", "save_dataset_summary")
+    # builder.add_edge("save_dataset_summary", "study_planer")
+    # builder.add_edge("study_planer", "save_study_plan")
+    # builder.add_edge("save_study_plan", "statistical_analyser")
+    # builder.add_edge("statistical_analyser", "save_analysis_script")
+    # builder.add_edge("save_analysis_script", "run_code")
+    # builder.add_edge("run_code", "save_code_output")
     # TEMP (4-agent test run): downstream edges commented out, not deleted.
     # builder.add_edge("study_planer", "write_plan")
     # builder.add_edge("write_plan", "statistical_analyser")
@@ -141,5 +151,5 @@ def build_graph(workspace_dir: Path, input_dir: Path, results_dir: Path):
     # builder.add_edge("store_results", END)
     # TEMP (4-agent test run): new edge short-circuiting straight to END right
     # after save_code_output, since outcome_auditor/store_results stay commented out above.
-    builder.add_edge("save_code_output", END)
+    # builder.add_edge("save_code_output", END)
     return builder.compile()

@@ -9,7 +9,7 @@ annotation philosophy, replicate/batch/condition/longitudinal structure,
 the cross-file data_linkage join map (which file/column holds abundance
 vs. taxonomic vs. functional information and how to join them —
 consumed by study_planer and, later, statistical_analyser), and open
-questions. The input/output contract (`data_raw_paths` in,
+questions. The input/output contract (`standardized_files` in,
 `dataset_summary`/`issues` out) is unchanged; downstream nodes only ever
 see `state["dataset_summary"]`, never this file's internals.
 
@@ -18,30 +18,23 @@ back to a structural-only DatasetSummary (columns/dtypes/row count per
 file, everything semantic left "unknown") so the pipeline can still run
 without semantic annotation.
 
-Before profiling, each raw file is run through the mcp_server.mcp_data
-standardization tools (see DataStructuralProblems.md): a wrong delimiter
-is rewritten to "," and a small variables-as-rows metadata table is
-transposed into samples-as-rows. This is deterministic, not LLM-driven
-(same reasoning as sandbox/run_code.py's fixed command construction) --
-the file's own shape decides whether transposing applies, so there's no
-judgment call for a model to get wrong. The tools themselves move each
-original, untagged file into "<input_dir>/original_files/", which keeps
-it out of this node's (and any future run's) `data_raw_paths` scan --
-main.py lists input_dir non-recursively -- while leaving it on disk for
-the user to inspect if needed. Downstream nodes still only ever see
-`state["dataset_summary"]`; its MatrixInfo/DataLink entries reference the
-standardized paths, not the original ones.
+It never reads the raw input. It profiles only the standardized contract
+files written by the standardization stage (graph/standardization.py,
+`state["standardized_files"]`: metadata.sdrf.tsv, abundance.tsv,
+features.tsv, annotation_*.csv) and gets that stage's manifest
+(`state["standardization_manifest"]`: file roles, template mapping,
+provenance, unmatched samples, validation) as context, so delimiter,
+orientation and sample-ID problems are already solved before this agent
+runs. MatrixInfo/DataLink paths therefore reference the contract files.
 """
 
 import json
 import os
-from pathlib import Path
 
 from langchain_openai import ChatOpenAI
 from langchain_core.messages import HumanMessage, SystemMessage
 import pandas as pd
 
-from mcp_server.mcp_data import TAGS, standardize_separator, transpose_data_file
 from schemas.schema_inspect_data import DatasetSummary, MatrixInfo, StudySummary
 from graph.state import MetaproteomicsAnalysisState
 
@@ -125,6 +118,16 @@ complex_multifactorial), known_confounders, and missingness_policy from
 whatever metadata columns are actually present. Leave a field at its
 default (None/empty/false) rather than guessing when the files don't say.
 
+The files are a standardized contract, described by the attached
+standardization manifest: metadata.sdrf.tsv is the SDRF sample sheet (one
+row per sample; "source name" is the sample ID and equals the sample column
+names of abundance.tsv; "not available" means the raw files did not contain
+the value; factor value[...] columns are the experimental factors);
+abundance.tsv holds feature_id plus numeric per-sample intensities;
+features.tsv holds feature_id plus per-feature columns (protein/peptide
+lists); annotation_*.csv are feature annotation files. Use the manifest's
+provenance and validation results; do not re-derive what it already states.
+
 Put every blocker, ambiguity, or missing piece of information the planner
 must resolve into open_questions. Do not perform statistical analysis.
 """.strip()
@@ -185,57 +188,6 @@ def _render_column_groups(column_groups: list[dict]) -> str:
             examples = ", ".join(group["example_columns"])
             parts.append(f"{group['dtype']} x{group['n_columns']} (e.g. {examples})")
     return "; ".join(parts)
-
-
-def _is_standardized(path: str) -> bool:
-    return any(tag in Path(path).stem for tag in TAGS)
-
-
-def _looks_transposed(path: str) -> bool:
-    """A metaproteomics abundance/annotation matrix always has far more
-    rows (protein groups/peptides) than columns (samples plus a handful of
-    metadata columns); a small metadata table stored variables-as-rows,
-    samples-as-columns is the opposite shape (see DataStructuralProblems.md
-    for a concrete example: 5 rows x 607 columns). Comparing row count to
-    column count is enough to tell them apart. Counting stops as soon as
-    the row count reaches the column count, so this stays cheap even for
-    the largest files -- a real matrix's row count blows past its (small)
-    column count almost immediately."""
-    with open(path, newline="") as f:
-        n_columns = len(f.readline().split(","))
-        n_rows = 1
-        for _ in f:
-            n_rows += 1
-            if n_rows >= n_columns:
-                return False
-    return n_rows < n_columns
-
-
-def _standardize_raw_path(path: str) -> str:
-    """Fix delimiter/orientation problems on one raw input file before it's
-    profiled (see module docstring). Already-standardized files (tagged
-    "+Separator"/"+Transpose", e.g. from a previous run) are left alone."""
-    if _is_standardized(path):
-        return path
-
-    input_dir = str(Path(path).parent)
-    result = standardize_separator(Path(path).name, input_dir)
-    separator_fixed_path = result["output_path"]
-
-    if not _looks_transposed(separator_fixed_path):
-        return separator_fixed_path
-
-    result = transpose_data_file(Path(separator_fixed_path).name, input_dir)
-    final_path = result["output_path"]
-
-    if separator_fixed_path not in (path, final_path):
-        # standardize_separator produced an intermediate tagged file that
-        # transpose_data_file then consumed and superseded. It's fully
-        # reproducible from the archived original, so drop it rather than
-        # leaving a second, half-fixed copy for a future scan to trip over.
-        os.remove(separator_fixed_path)
-
-    return final_path
 
 
 def _structural_profile(path: str) -> dict:
@@ -306,14 +258,27 @@ def _fallback_summary(canonical: dict[str, dict], reason: str) -> DatasetSummary
     )
 
 
+def _manifest_context(manifest) -> str:
+    """The manifest without bulky parts (full validator output)."""
+    if manifest is None:
+        return "null"
+    data = manifest.model_dump(mode="json")
+    validation = data.pop("validation", {}) or {}
+    data["validation_summary"] = {
+        "contract_errors": validation.get("contract_errors", []),
+        "official_status": (validation.get("official") or {}).get("status"),
+        "official_errors": (validation.get("official") or {}).get("errors", [])[:10],
+    }
+    return json.dumps(data, separators=(",", ":"), default=str)
+
+
 def inspect_data_node(state: MetaproteomicsAnalysisState) -> dict:
     issues: list[str] = []
     canonical: dict[str, dict] = {}
 
-    for path in state["data_raw_paths"]:
+    for path in state.get("standardized_files") or []:
         try:
-            standardized_path = _standardize_raw_path(path)
-            canonical[standardized_path] = _structural_profile(standardized_path)
+            canonical[path] = _structural_profile(path)
         except Exception as exc:
             issues.append(f"inspect_data failed to read {path}: {type(exc).__name__}: {exc}")
 
@@ -331,7 +296,8 @@ def inspect_data_node(state: MetaproteomicsAnalysisState) -> dict:
         "file's true column count. example_rows/example_row_columns are "
         "positional and cover only the columns named in column_groups: "
         "example_rows[row][i] corresponds to example_row_columns[i].\n\n"
-        + json.dumps(canonical, separators=(",", ":"), default=str)
+        "Standardization manifest:\n" + _manifest_context(state.get("standardization_manifest")) + "\n\n"
+        "File profiles:\n" + json.dumps(canonical, separators=(",", ":"), default=str)
     )
 
     try:

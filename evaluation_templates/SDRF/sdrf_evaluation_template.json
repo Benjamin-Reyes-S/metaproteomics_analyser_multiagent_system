@@ -1,0 +1,48 @@
+{
+
+    "structure_of_the_file": {
+        "evaluation_criteria":["structural analysis of rows and column number and content, does not evaluate content in the columns yet (0.4 of total score)"],
+        "rows":{
+            "generated": [],
+            "ground_truth":[],
+            "shared_samples":[],
+            "extra_in_generated": [],
+            "missing_in_generated":[],
+            "correctness_score":[],
+            "weight": 0.15
+        },
+
+        "columns":{
+            "generated": [],
+            "ground_truth":[],
+            "shared_samples":[],
+            "extra_in_generated": [],
+            "missing_in_generated":[],
+            "correctness_score":[],
+            "weight":0.25
+        }
+
+    },
+
+    "content_of_the_file":{
+        "evaluation_criteria":["evaluates based on the correctnes of the content, since modifying or not intepreting data correctly drives data modification (0.6 of total score)"],
+
+        "per_column_agreement":{
+            "evaluation_criteria":["For each shared column, the % of samples with the same value, plus up to 3 example mismatches"],
+            "mean_agreement_shared_columns_score": [],
+            "weight":0.20
+        },
+        "per_column_disagreement":{
+            "evaluation_criteria":["For each NON-shared column, the % of biological relevancy of this column for the dataset",
+             "plus up to 3 example of missing columns and the reasoning behind the decision of penalization in max 2 sentences"],
+            "mean_disagrement_columns_score": [],
+            "weight":0.20
+        },
+        "per_row_disagrement":{
+            "evaluation_criteria":["for every halucinated row that does not match the ground truth penalize this since filling with halucinated data is worst than missing a sample"],
+            "mean_disagrement_rows_score": [],
+            "weight":0.20
+
+        }  
+    }
+}

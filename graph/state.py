@@ -3,6 +3,7 @@ from typing import Annotated, NotRequired, Required, TypedDict
 
 from schemas.analysis_script_plan import AnalysisScriptPlan
 from schemas.schema_inspect_data import DatasetSummary
+from schemas.schema_standardization import ColumnMapping, FileRoles, StandardizationManifest
 from schemas.schema_study_planer import StudyPlan
 
 
@@ -10,6 +11,23 @@ class MetaproteomicsAnalysisState(TypedDict, total=False):
     # Every CSV/TSV that belongs to the study (metadata, abundance, annotations).
     data_raw_paths: Required[list[str]]
     dataset_summary: NotRequired[DatasetSummary | None]
+
+    # Standardization stage (graph/standardization.py), runs before inspect_data.
+    # Internal working state:
+    std_profiles: NotRequired[dict | None]
+    std_attempts: NotRequired[int]
+    std_feedback: NotRequired[list[str]]  # overwritten, not appended: current rejection reasons
+    std_paths: NotRequired[dict | None]
+    std_provenance: NotRequired[list[dict]]
+    file_roles: NotRequired[FileRoles | None]
+    column_mapping: NotRequired[ColumnMapping | None]
+    # Results read by later nodes:
+    standardization_status: NotRequired[str | None]  # complete | partial | failed
+    standardization_manifest: NotRequired[StandardizationManifest | None]
+    standardized_files: NotRequired[list[str]]  # contract files; the only input of inspect_data
+    sdrf_path: NotRequired[str | None]
+    sdrf_validation: NotRequired[dict | None]
+    sdrf_comparison: NotRequired[dict | None]  # evaluation only, never passed to agents
 
     # Produced by the planner
     study_plan: Required[StudyPlan]

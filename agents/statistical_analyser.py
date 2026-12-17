@@ -12,7 +12,7 @@ Sandbox mount contract (see `sandbox/run_code.py`): the generated script
 always runs as `python /workspace/code.py` inside a container with the raw
 input files bind-mounted read-only at `/input/<basename>` and a writable
 workspace at `/workspace`. The LLM is told this explicitly and given the
-exact basenames of `state["data_raw_paths"]`, since DatasetSummary/StudyPlan
+exact basenames of `state["standardized_files"]`, since DatasetSummary/StudyPlan
 only carry host paths, which do not exist inside the sandbox.
 
 The agent is explicitly allowed to skip any StudyPlan stage it cannot
@@ -215,7 +215,8 @@ def _fallback_plan(
 def statistical_analyser_node(state: MetaproteomicsAnalysisState) -> dict:
     dataset_summary = state.get("dataset_summary")
     study_plan = state.get("study_plan")
-    input_basenames = sorted({Path(path).name for path in state.get("data_raw_paths", [])})
+    # The sandbox mounts the standardized contract (workspace/standardized/) as /input.
+    input_basenames = sorted({Path(path).name for path in state.get("standardized_files", [])})
 
     if dataset_summary is None or study_plan is None:
         reason = (

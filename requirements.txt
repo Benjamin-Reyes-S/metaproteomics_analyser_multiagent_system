@@ -7,4 +7,6 @@ langgraph
 pandas
 pydantic
 langchain_core
-mcp 
+mcp
+sdrf-pipelines
+pyyaml
