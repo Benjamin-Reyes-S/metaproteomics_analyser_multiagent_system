@@ -38,7 +38,7 @@ from graph.state import MetaproteomicsAnalysisState
 from schemas.analysis_script_plan import AnalysisScriptPlan, OutputArtifact, ScriptSection
 from schemas.schema_inspect_data import DatasetSummary
 
-DEFAULT_MODEL_NAME = "vllm/Qwen/Qwen3.6-35B-A3B"
+DEFAULT_MODEL_NAME = "vllm/Qwen/Qwen3.8-27B"
 DEFAULT_API_BASE_URL = "https://llm.bi.denbi.de/v1"
 
 SYSTEM_PROMPT = """

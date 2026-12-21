@@ -1,0 +1,49 @@
+{
+    "scoring system":{
+        " agent score": "1-100 total for each agent: number of milestones completed / total of milestones assigned to the agent ",
+        "system score": "1-100 total for the system: number of milestones completed / total of milestones assigned to the system ",
+        
+        "agent milestones":{
+            "number of milestones assigned": "total number of milestones assigned to the agent",
+            "milestone score": "1 if the milestone is completed, 0 if not completed",
+            "milestone weight": "1-100 for each milestone, 100 = most important milestone, never below 1"       
+        }
+    },
+
+
+    "inspect_data agent":{ 
+        "definition": "Reads basic structure  out of every input file, then makes a single LLM call over all files together to produce the structured `DatasetSummary`",
+        "total milestones assigned": 3,
+
+        "mlstn 1": "quick-glance study_summary (sample/cohort/batch counts)",
+        "mlstn 2": "cross-file data_linkage join map (which file/column holds abundance vs. taxonomic vs. functional information and how to join them",
+        "mlstn 3": "is the cross-file data linkage meaningful and correct to be used by the next agents",
+        "mlstn score": ["1 or 0"],    
+        "agent score": "1-100 total for each agent: number of milestones completed / total of milestones assigned to the agent "
+    },
+
+
+    "standarize_data agent":{
+
+    },
+
+
+    "study_planer agent":{
+
+    },
+
+
+    "statistical_analyser agent":{
+
+    },
+
+
+    "outcome_auditor agent":{
+
+    },
+
+
+    "study_validator agent":{
+
+    }
+}

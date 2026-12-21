@@ -38,7 +38,7 @@ import pandas as pd
 from schemas.schema_inspect_data import DatasetSummary, MatrixInfo, StudySummary
 from graph.state import MetaproteomicsAnalysisState
 
-DEFAULT_MODEL_NAME = "vllm/Qwen/Qwen3.6-35B-A3B"
+DEFAULT_MODEL_NAME = "vllm/Qwen/Qwen3.8-27B"
 DEFAULT_API_BASE_URL = "https://llm.bi.denbi.de/v1"
 
 # Metaproteomics exports routinely carry hundreds of individual per-sample

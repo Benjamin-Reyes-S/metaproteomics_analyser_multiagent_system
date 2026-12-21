@@ -27,7 +27,7 @@ from langchain_openai import ChatOpenAI
 
 from schemas.schema_standardization import ColumnMapping, FileRoles, SearchQueries, TermChoices
 
-DEFAULT_MODEL_NAME = "vllm/Qwen/Qwen3.6-35B-A3B"
+DEFAULT_MODEL_NAME = "vllm/Qwen/Qwen3.8-27B"
 DEFAULT_API_BASE_URL = "https://llm.bi.denbi.de/v1"
 
 

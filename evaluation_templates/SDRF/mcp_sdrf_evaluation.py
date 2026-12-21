@@ -19,7 +19,7 @@ from mcp.server.fastmcp import FastMCP
 
 mcp = FastMCP("sdrf-evaluation")
 
-TEMPLATE = Path(__file__).resolve().parent / "sdrf_evaluation_template_copy.json"
+TEMPLATE = Path(__file__).resolve().parent / "sdrf_evaluation_template.json"
 KEY = "source name"
 MISSING = {"", "not available", "not applicable"}
 # Format information, not study data: a difference here is never a hallucination.
@@ -48,6 +48,7 @@ def _read(path: str) -> pd.DataFrame:
 
 def _load(generated: str, ground_truth: str):
     """Both files indexed by sample, plus the shared samples."""
+    # 2 dataframes generated
     gen, ref = _read(generated), _read(ground_truth)
     if gen[KEY].is_unique and ref[KEY].is_unique:
         gen.index, ref.index = gen[KEY], ref[KEY]

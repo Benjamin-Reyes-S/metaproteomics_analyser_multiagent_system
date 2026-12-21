@@ -1,48 +1,78 @@
 {
-
-    "structure_of_the_file": {
-        "evaluation_criteria":["structural analysis of rows and column number and content, does not evaluate content in the columns yet (0.4 of total score)"],
-        "rows":{
-            "generated": [],
-            "ground_truth":[],
-            "shared_samples":[],
-            "extra_in_generated": [],
-            "missing_in_generated":[],
-            "correctness_score":[],
-            "weight": 0.15
-        },
-
-        "columns":{
-            "generated": [],
-            "ground_truth":[],
-            "shared_samples":[],
-            "extra_in_generated": [],
-            "missing_in_generated":[],
-            "correctness_score":[],
-            "weight":0.25
-        }
-
+    "scoring_rules": {
+        "score": "1-100 for every field, 100 = best (full match with the ground truth), never below 1",
+        "weighted_score": "score * weight",
+        "total_score": "sum of the five weighted_score values (1-100)",
+        "examples": "up to 3 per field, each as {\"item\": \"\", \"generated\": \"\", \"ground_truth\": \"\", \"reasoning\": \"max 2 sentences\"}; empty only if there is nothing to penalize"
     },
 
-    "content_of_the_file":{
-        "evaluation_criteria":["evaluates based on the correctnes of the content, since modifying or not intepreting data correctly drives data modification (0.6 of total score)"],
-
-        "per_column_agreement":{
-            "evaluation_criteria":["For each shared column, the % of samples with the same value, plus up to 3 example mismatches"],
-            "mean_agreement_shared_columns_score": [],
-            "weight":0.20
+    "structure_of_the_file": {
+        "evaluation_criteria": ["structural analysis of rows and column number and content, does not evaluate content in the columns yet (0.4 of total score)"],
+        "rows": {
+            "generated": [],
+            "ground_truth": [],
+            "shared_samples": [],
+            "extra_in_generated": [],
+            "missing_in_generated": [],
+            "score_formula": "100 * shared / (shared + missing + extra)",
+            "correctness_score": null,
+            "weight": 0.15,
+            "weighted_score": null,
+            "examples": []
         },
-        "per_column_disagreement":{
-            "evaluation_criteria":["For each NON-shared column, the % of biological relevancy of this column for the dataset",
-             "plus up to 3 example of missing columns and the reasoning behind the decision of penalization in max 2 sentences"],
-            "mean_disagrement_columns_score": [],
-            "weight":0.20
-        },
-        "per_row_disagrement":{
-            "evaluation_criteria":["for every halucinated row that does not match the ground truth penalize this since filling with halucinated data is worst than missing a sample"],
-            "mean_disagrement_rows_score": [],
-            "weight":0.20
+        "columns": {
+            "generated": [],
+            "ground_truth": [],
+            "shared_columns": [],
+            "extra_in_generated": [],
+            "missing_in_generated": [],
+            "score_formula": "100 * shared / (shared + missing + extra)",
+            "correctness_score": null,
+            "weight": 0.25,
+            "weighted_score": null,
+            "examples": []
+        }
+    },
 
-        }  
-    }
+    "content_of_the_file": {
+        "evaluation_criteria": ["evaluates based on the correctness of the content, since modifying or not interpreting data correctly drives data modification (0.6 of total score)"],
+        "per_column_agreement": {
+            "evaluation_criteria": [
+                "For each shared column, the % of samples with the same value, plus up to 3 example mismatches",
+                "Different names for the same ontology term count as the same value (e.g. Crohn's disease = Crohn disease)",
+                "Exclude columns that are 'not available' for all samples in both files"
+            ],
+            "score_formula": "mean of the per-column agreement % over the shared columns, without source name and the excluded columns",
+            "mean_agreement_shared_columns_score": null,
+            "weight": 0.30,
+            "weighted_score": null,
+            "examples": []
+        },
+        "per_column_disagreement": {
+            "evaluation_criteria": [
+                "For each NON-shared column, the % of biological relevancy of this column for the dataset",
+                "plus up to 3 examples of missing columns and the reasoning behind the decision of penalization in max 2 sentences",
+                "A column that only has another name but holds the same data gets relevancy 0 here, the name is already penalized in structure_of_the_file"
+            ],
+            "score_formula": "100 - sum of the penalties of all non-shared columns, minimum 1; penalty per column = biological relevancy % / 10 (0-10 points)",
+            "mean_disagreement_columns_score": null,
+            "weight": 0.20,
+            "weighted_score": null,
+            "examples": []
+        },
+        "per_row_disagreement": {
+            "evaluation_criteria": [
+                "for every hallucinated row that does not match the ground truth penalize this, since filling with hallucinated data is worse than missing a sample",
+                "A row is hallucinated if its sample is not in the ground truth, or if a shared column holds an invented value (contradicts the ground truth, or the ground truth is 'not available')",
+                "Not hallucinated: 'not available' in the generated file, spelling variants or synonyms, and the columns comment[sdrf version] and comment[sdrf template]"
+            ],
+            "score_formula": "100 * (1 - hallucinated rows / generated rows)",
+            "mean_disagreement_rows_score": null,
+            "weight": 0.10,
+            "weighted_score": null,
+            "examples": []
+        }
+    },
+
+    "total_score": null
 }
