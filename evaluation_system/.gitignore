@@ -1,0 +1,4 @@
+# created by setup.sh
+.venv/
+.tools/
+__pycache__/

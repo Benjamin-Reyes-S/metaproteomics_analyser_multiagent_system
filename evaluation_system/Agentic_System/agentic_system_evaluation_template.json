@@ -1,0 +1,70 @@
+{
+    "scoring system":{
+        "milestone score": "1 if the milestone is completed, 0 if not completed. No partial credit: every condition in the milestone must be met",
+        "agent score": "1-100 for each agent: 100 * number of milestones completed / total of milestones assigned to the agent, never below 1",
+        "agent weight": "1-100 for each agent, 100 = most important agent, never below 1",
+        "system score": "1-100 for the system: sum(agent score * agent weight) / sum(agent weight), only over the evaluated agents",
+        "evaluation rule": "judge each agent on the input it received, so an error of a previous agent is not penalized twice"
+    },
+
+
+    "inspect_data agent":{
+        "definition": "Reads basic structure out of every input file, then makes a single LLM call over all files together to produce the structured `DatasetSummary`",
+        "total milestones assigned": 5,
+
+        "mlstn 1": "quick-glance study_summary (sample/cohort/batch counts) matches the input files; counts that the files do not support are left empty, not guessed",
+        "mlstn 2": "cross-file data_linkage join map is complete: which file/column holds abundance vs. taxonomic vs. functional information vs. sample metadata and how to join them, using only file and column names that exist",
+        "mlstn 3": "the cross-file data linkage is correct to be used by the next agents: when executed, each join matches the intended samples/features on a valid shared identifier",
+        "mlstn 4": "the study design (study_design_case, groups, pairing, time points) is correct according to the available metadata, or marked as unknown if the metadata is not enough",
+        "mlstn 5": "the data properties and problems that affect the analysis are reported: type of abundance values, missing values, batches/confounders and samples without metadata",
+        "mlstn score": ["1 or 0"],
+        "agent score": "1-100: 100 * number of milestones completed / total of milestones assigned to the agent",
+        "agent weight": 90
+    },
+
+
+    "standarize_data agent":{
+        "evaluated": false,
+        "note": "not evaluated by this system: the SDRF standardization has its own template (SDRF/sdrf_evaluation_template.json) and will later be integrated into the inspect_data agent as a tool"
+    },
+
+
+    "study_planer agent":{
+        "definition": "Makes a single LLM call over the `DatasetSummary` to produce the structured `StudyPlan` (QC, filtering, normalization, batch, differential abundance and visualization choices)",
+        "total milestones assigned": 5,
+
+        "mlstn 1": "the plan fits the study design: differential abundance is planned only if there are groups to compare, and it states which samples are included or excluded",
+        "mlstn 2": "the QC, filtering and missing-value choices are explicit and justified for this dataset",
+        "mlstn 3": "the normalization method is valid for the type of abundance values (e.g. intensities vs. relative/compositional data)",
+        "mlstn 4": "the statistical model is valid for the study design: groups, pairing/repeated measures, batches/confounders and multiple-testing correction; if no comparison is possible, a descriptive analysis is planned instead",
+        "mlstn 5": "the plan can be executed with the available data: every planned analysis has the data and joins it needs, and what is missing is listed in open_questions",
+        "mlstn score": ["1 or 0"],
+        "agent score": "1-100: 100 * number of milestones completed / total of milestones assigned to the agent",
+        "agent weight": 80
+    },
+
+
+    "statistical_analyser agent":{
+        "definition": "Makes a single LLM call over the `DatasetSummary` and the `StudyPlan` to produce the structured `AnalysisScriptPlan`, including the Python script that runs in the sandbox",
+        "total milestones assigned": 5,
+
+        "mlstn 1": "the code is suitable to run as generated: it is the real analysis script (not the fallback) and finishes in the sandbox without errors. 1 = ready to run, 0 = needs to be corrected later",
+        "mlstn 2": "the code implements the data_linkage joins correctly: no unintended loss or duplication of samples/features, and unmatched rows are reported",
+        "mlstn 3": "the code follows the StudyPlan: every step is implemented, or declared as skipped/changed with a valid reason",
+        "mlstn 4": "the statistical methods are implemented correctly: right groups, model, normalization and multiple-testing correction, with no silently skipped analysis",
+        "mlstn 5": "the outputs are complete and plausible: every file in outputs_manifest exists, with no empty results, impossible values or placeholder plots",
+        "mlstn score": ["1 or 0"],
+        "agent score": "1-100: 100 * number of milestones completed / total of milestones assigned to the agent",
+        "agent weight": 100
+    },
+
+
+    "outcome_auditor agent":{
+
+    },
+
+
+    "study_validator agent":{
+
+    }
+}

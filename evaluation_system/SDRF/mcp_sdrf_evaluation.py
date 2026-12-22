@@ -15,9 +15,10 @@ from datetime import datetime
 from pathlib import Path
 
 import pandas as pd
-from mcp.server.fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 
-mcp = FastMCP("sdrf-evaluation")
+mcp = MCPServer("sdrf-evaluation")
 
 TEMPLATE = Path(__file__).resolve().parent / "sdrf_evaluation_template.json"
 KEY = "source name"
@@ -32,6 +33,8 @@ def _norm(value: str) -> str:
 
 def _read(path: str) -> pd.DataFrame:
     """Read an SDRF; repeated headers become one column with the sorted values joined."""
+    if not Path(path).is_file():
+        raise ToolError(f"file not found: {path}")
     raw = pd.read_csv(path, sep="\t", dtype=str, keep_default_na=False, header=None)
     names = [str(c).strip() for c in raw.iloc[0]]
     body = raw.iloc[1:].reset_index(drop=True)
@@ -42,7 +45,7 @@ def _read(path: str) -> pd.DataFrame:
             lambda row: " | ".join(sorted(row)), axis=1)
     df = pd.DataFrame(data)
     if KEY not in df:
-        raise ValueError(f"{path} has no '{KEY}' column")
+        raise ToolError(f"{path} has no '{KEY}' column")
     return df
 
 
@@ -55,10 +58,10 @@ def _load(generated: str, ground_truth: str):
     else:  # several runs per sample
         for df in (gen, ref):
             if "assay name" not in df:
-                raise ValueError("source name is not unique and there is no 'assay name' column")
+                raise ToolError("source name is not unique and there is no 'assay name' column")
             df.index = df[KEY] + " / " + df["assay name"]
         if not (gen.index.is_unique and ref.index.is_unique):
-            raise ValueError("source name + assay name is not unique, rows cannot be matched")
+            raise ToolError("source name + assay name is not unique, rows cannot be matched")
     return gen, ref, sorted(set(gen.index) & set(ref.index))
 
 
@@ -165,23 +168,23 @@ def compute_scores(generated: str, ground_truth: str, relevancy: dict[str, float
 
     non_shared = structure["columns"]["missing"] + structure["columns"]["extra"]
     if set(relevancy) != set(non_shared):
-        raise ValueError(f"relevancy must cover exactly the non-shared columns. Not rated: "
-                         f"{sorted(set(non_shared) - set(relevancy))}; unknown: "
-                         f"{sorted(set(relevancy) - set(non_shared))}")
+        raise ToolError(f"relevancy must cover exactly the non-shared columns. Not rated: "
+                        f"{sorted(set(non_shared) - set(relevancy))}; unknown: "
+                        f"{sorted(set(relevancy) - set(non_shared))}")
     if any(not 0 <= v <= 100 for v in relevancy.values()):
-        raise ValueError("relevancy values must be between 0 and 100")
+        raise ToolError("relevancy values must be between 0 and 100")
 
     for pair in synonyms:
         col = pair.get("column")
         if col not in tables:
-            raise ValueError(f"synonym for an unknown or excluded column: {pair}")
+            raise ToolError(f"synonym for an unknown or excluded column: {pair}")
         table = tables[col]
         hit = ((table["generated"] == pair.get("generated"))
                & (table["ground_truth"] == pair.get("ground_truth")))
         if not hit.any():
-            raise ValueError(f"this value pair does not occur: {pair}")
+            raise ToolError(f"this value pair does not occur: {pair}")
         if _norm(pair["generated"]) in MISSING or _norm(pair["ground_truth"]) in MISSING:
-            raise ValueError(f"a missing value cannot be a synonym: {pair}")
+            raise ToolError(f"a missing value cannot be a synonym: {pair}")
         table.loc[hit, "same"] = True
 
     agreement, invented = {}, {}
